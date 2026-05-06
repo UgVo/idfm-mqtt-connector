@@ -1,0 +1,9 @@
+build/
+config.json
+vcpkg_installed/
+.vscode/
+*.o
+*.a
+
+.venv/
+.claude/
