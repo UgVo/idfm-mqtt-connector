@@ -1,0 +1,7 @@
+services:
+  idfm-connector:
+    build: .
+    image: idfm-connector:latest
+    restart: unless-stopped
+    volumes:
+      - ./config.json:/config/config.json:ro

@@ -1,0 +1,7 @@
+build/
+.venv/
+.git/
+.claude/
+config.json
+*.png
+*.md
