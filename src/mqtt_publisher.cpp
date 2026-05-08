@@ -35,7 +35,7 @@ MqttPublisher::~MqttPublisher() {
     }
 }
 
-void MqttPublisher::publish(const std::string& topic, const LineStatus& status) {
+void MqttPublisher::publish(const std::string& topic, const std::vector<LineStatus>& status) {
     const std::string payload = format_payload(status);
     auto              msg     = mqtt::make_message(topic, payload, cfg_.qos, cfg_.retain);
     try {
@@ -45,19 +45,25 @@ void MqttPublisher::publish(const std::string& topic, const LineStatus& status) 
     }
 }
 
-std::string MqttPublisher::format_payload(const LineStatus& status) const {
+std::string MqttPublisher::format_payload(const std::vector<LineStatus>& status) const {
     using json = nlohmann::json;
 
     json jobj;
-    jobj["departures"] = json::array();
-    for (const auto& dep : status.departures)
-        jobj["departures"].push_back(
-            {{"destination", dep.destination}, {"wait_min", dep.wait_minutes}});
+    for (auto&& lineStatus : status) {
+        json jobj_line;
+        for (const auto& dep : lineStatus.departures.at(0)) {
+            jobj_line["departures_left"].push_back(
+                {{"destination", dep.first}, {"wait_min", dep.second}});
+        }
+        for (const auto& dep : lineStatus.departures.at(1)) {
+            jobj_line["departures_right"].push_back(
+                {{"destination", dep.first}, {"wait_min", dep.second}});
+        }
+        jobj_line["line_name"] = lineStatus.line_name;
+        jobj_line["stop_name"] = lineStatus.stop_name;
 
-    const auto         t = std::chrono::system_clock::to_time_t(status.updated_at);
-    std::ostringstream oss;
-    oss << std::put_time(std::gmtime(&t), "%Y-%m-%dT%H:%M:%SZ");
-    jobj["updated_at"] = oss.str();
+        jobj.push_back(jobj_line);
+    }
 
     return jobj.dump();
 }

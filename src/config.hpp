@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include <iostream>
+
 #include "types.hpp"
 
 struct MqttConfig {
@@ -14,8 +16,9 @@ struct MqttConfig {
     std::string client_id  = "idfm-connector";
     std::string username;
     std::string password;
-    int         qos        = 0;
-    bool        retain     = false;
+    std::string topic;
+    int         qos    = 0;
+    bool        retain = false;
 };
 
 struct AppConfig {
@@ -41,31 +44,45 @@ inline AppConfig load_config(const std::string& path) {
     if (!f.is_open())
         throw std::runtime_error("Cannot open config file: " + path);
 
-    const auto j = nlohmann::json::parse(f);
+    const auto jobj = nlohmann::json::parse(f);
     AppConfig  cfg;
 
-    cfg.api_key               = detail::trim(j.at("api_key").get<std::string>());
-    cfg.poll_interval_seconds = j.value("poll_interval_seconds", 60);
-    cfg.verbose               = j.value("verbose", false);
+    cfg.api_key               = detail::trim(jobj.at("api_key").get<std::string>());
+    cfg.poll_interval_seconds = jobj.value("poll_interval_seconds", 60);
+    cfg.verbose               = jobj.value("verbose", false);
 
-    if (j.contains("api_base_url"))
-        cfg.api_base_url = j["api_base_url"].get<std::string>();
+    if (jobj.contains("api_base_url"))
+        cfg.api_base_url = jobj["api_base_url"].get<std::string>();
 
-    const auto& mqtt    = j.at("mqtt");
+    const auto& mqtt    = jobj.at("mqtt");
     cfg.mqtt.broker_url = mqtt.at("broker_url").get<std::string>();
     cfg.mqtt.client_id  = mqtt.value("client_id", "idfm-connector");
     cfg.mqtt.username   = mqtt.value("username", "");
     cfg.mqtt.password   = mqtt.value("password", "");
+    cfg.mqtt.topic      = mqtt.value("topic", "");
     cfg.mqtt.qos        = mqtt.value("qos", 0);
     cfg.mqtt.retain     = mqtt.value("retain", false);
 
-    for (const auto& line : j.at("lines")) {
+    for (const auto& line : jobj.at("lines")) {
         LineConfig lc;
-        lc.name           = line.at("name").get<std::string>();
+        lc.name      = line.at("name").get<std::string>();
+        lc.stop_name = line.at("stop_name").get<std::string>();
+        std::cout << lc.stop_name << std::endl;
         lc.line_ref       = line.at("line_ref").get<std::string>();
         lc.stop_ref       = line.at("stop_ref").get<std::string>();
-        lc.mqtt_topic     = line.at("mqtt_topic").get<std::string>();
         lc.max_departures = line.value("max_departures", 5);
+        lc.default_dir =
+            line.at("default_dir").get<std::string>() == "right" ? Dir::right : Dir::left;
+        for (auto& destination : line.at("destinations_right")) {
+            lc.destinations_right.push_back(destination.get<std::string>());
+        }
+        for (auto& destination : line.at("destinations_left")) {
+            lc.destinations_left.push_back(destination.get<std::string>());
+        }
+        for (auto& destination : line.at("ignored_destinations")) {
+            lc.ignored_destinations.push_back(destination.get<std::string>());
+        }
+
         cfg.lines.push_back(std::move(lc));
     }
 

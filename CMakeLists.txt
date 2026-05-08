@@ -13,6 +13,7 @@ add_executable(idfm-connector
     src/main.cpp
     src/api_client.cpp
     src/mqtt_publisher.cpp
+    src/departures_filter.cpp
 )
 
 target_include_directories(idfm-connector PRIVATE src)

@@ -6,6 +6,7 @@
 
 #include "api_client.hpp"
 #include "config.hpp"
+#include "departures_filter.hpp"
 #include "mqtt_publisher.hpp"
 
 static std::atomic<bool> g_running{true};
@@ -38,20 +39,19 @@ int main(int argc, char* argv[]) {
         std::this_thread::sleep_until(next_poll);
         next_poll += std::chrono::seconds(cfg.poll_interval_seconds);
 
-        if (!g_running)
+        if (!g_running) {
             break;
-
-        for (const auto& line : cfg.lines) {
-            LineStatus status;
-            status.line_name  = line.name;
-            status.departures = api.fetch_departures(line);
-            status.updated_at = std::chrono::system_clock::now();
-
-            mqtt.publish(line.mqtt_topic, status);
-
-            std::cout << "[" << line.name << "] " << status.departures.size()
-                      << " prochain(s) depart(s) -> " << line.mqtt_topic << "\n";
         }
+
+        std::vector<LineStatus> status;
+        for (const auto& line : cfg.lines) {
+            status.emplace_back(
+                LineStatus{.line_name  = line.name,
+                           .stop_name  = line.stop_name,
+                           .departures = filter_departures(api.fetch_departures(line), line),
+                           .updated_at = std::chrono::system_clock::now()});
+        }
+        mqtt.publish(cfg.mqtt.topic, status);
     }
 
     std::cout << "Shutting down\n";

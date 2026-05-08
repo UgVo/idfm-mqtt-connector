@@ -11,10 +11,10 @@ public:
     explicit MqttPublisher(const MqttConfig& cfg);
     ~MqttPublisher();
 
-    void publish(const std::string& topic, const LineStatus& status);
+    void publish(const std::string& topic, const std::vector<LineStatus>& status);
 
 private:
-    std::string format_payload(const LineStatus& status) const;
+    std::string format_payload(const std::vector<LineStatus>& status) const;
 
     mqtt::async_client client_;
     MqttConfig         cfg_;

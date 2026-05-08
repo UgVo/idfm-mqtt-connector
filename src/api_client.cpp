@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <ctime>
 #include <iostream>
+#include <map>
 #include <stdexcept>
 
 #include <curl/curl.h>
@@ -22,7 +23,7 @@ ApiClient::ApiClient(const AppConfig& cfg) : cfg_(cfg) { curl_global_init(CURL_G
 
 ApiClient::~ApiClient() { curl_global_cleanup(); }
 
-std::vector<Departure> ApiClient::fetch_departures(const LineConfig& line) {
+std::map<std::string, std::vector<int>> ApiClient::fetch_departures(const LineConfig& line) {
     const std::string url = cfg_.api_base_url +
                             "/stop-monitoring"
                             "?MonitoringRef=" +
@@ -86,15 +87,17 @@ std::string ApiClient::http_get(const std::string& url) const {
     return response;
 }
 
-std::vector<Departure> ApiClient::parse_response(const std::string& body, int max_deps) const {
+std::map<std::string, std::vector<int>> ApiClient::parse_response(const std::string& body,
+                                                                  int max_deps) const {
     using json = nlohmann::json;
 
-    const auto             j = json::parse(body);
-    std::vector<Departure> deps;
+    const auto j = json::parse(body);
+
+    std::map<std::string, std::vector<int>> deps_map;
 
     const auto& delivery = j.at("Siri").at("ServiceDelivery").at("StopMonitoringDelivery");
     if (delivery.empty()) {
-        return deps;
+        return deps_map;
     }
 
     const auto& d0 = delivery[0];
@@ -105,7 +108,7 @@ std::vector<Departure> ApiClient::parse_response(const std::string& body, int ma
     }
 
     if (!d0.contains("MonitoredStopVisit")) {
-        return deps;
+        return deps_map;
     }
 
     for (const auto& visit : d0["MonitoredStopVisit"]) {
@@ -127,20 +130,26 @@ std::vector<Departure> ApiClient::parse_response(const std::string& body, int ma
         }
 
         const int wait = compute_wait_minutes(dep_time);
+
         // Keep departures that haven't left yet (small negative grace for already-boarding trains)
         if (wait >= -1) {
-            deps.push_back({dest, wait});
+            if (deps_map.contains(dest)) {
+                // Discard the entry with exact same destination and waiting time. Those are errors
+                // from the API
+                if (deps_map.at(dest).empty() || deps_map.at(dest).back() != wait) {
+                    deps_map.at(dest).push_back(wait);
+                }
+            } else {
+                deps_map.insert(std::make_pair(dest, std::vector<int>{wait}));
+            }
         }
     }
 
-    std::sort(deps.begin(), deps.end(), [](const Departure& a, const Departure& b) {
-        return a.wait_minutes < b.wait_minutes;
-    });
+    for (auto&& destination : deps_map) {
+        std::sort(destination.second.begin(), destination.second.end(), std::less<int>());
+    }
 
-    /*if (static_cast<int>(deps.size()) > max_deps)
-        deps.resize(static_cast<size_t>(max_deps));*/
-
-    return deps;
+    return deps_map;
 }
 
 int ApiClient::compute_wait_minutes(const std::string& iso_time) {
