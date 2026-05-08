@@ -1,28 +1,48 @@
 {
   "api_key": "VOTRE_CLE_API_PRIM",
   "poll_interval_seconds": 60,
+  "verbose": false,
   "mqtt": {
     "broker_url": "tcp://localhost:1883",
     "client_id": "idfm-connector",
     "username": "",
     "password": "",
+    "topic": "/home/trains",
     "qos": 0,
     "retain": false
   },
   "lines": [
     {
       "name": "RER B",
+      "stop_name": "Massy-Palaiseau",
       "line_ref": "STIF:Line::C01743:",
       "stop_ref": "STIF:StopArea:SP:VOTRE_ID_ARRET:",
-      "mqtt_topic": "idfm/massy-palaiseau/rer-b",
-      "max_departures": 5
+      "max_departures": 5,
+      "destinations_right": [
+        "Aéroport Charles de Gaulle 2 (Terminal 2)",
+        "Châtelet Les Halles",
+        "Mitry - Claye"
+      ],
+      "destinations_left": [
+        "Saint-Rémy-lès-Chevreuse",
+        "Orsay-Ville"
+      ],
+      "ignored_destinations": ["Massy-Palaiseau"],
+      "remap_destination": [
+        {"Aéroport Charles de Gaulle 2 (Terminal 2)": "Aéroport CDG T2"}
+      ],
+      "default_dir": "right"
     },
     {
       "name": "RER C",
+      "stop_name": "Massy-Palaiseau",
       "line_ref": "STIF:Line::C01727:",
       "stop_ref": "STIF:StopArea:SP:VOTRE_ID_ARRET:",
-      "mqtt_topic": "idfm/massy-palaiseau/rer-c",
-      "max_departures": 5
+      "max_departures": 5,
+      "destinations_right": [],
+      "destinations_left": [],
+      "ignored_destinations": [],
+      "default_dir": "right"
     }
   ]
 }
