@@ -19,6 +19,9 @@ struct MqttConfig {
     std::string topic;
     int         qos    = 0;
     bool        retain = false;
+    std::string ca_cert;
+    std::string client_cert;
+    std::string client_key;
 };
 
 struct AppConfig {
@@ -54,14 +57,25 @@ inline AppConfig load_config(const std::string& path) {
     if (jobj.contains("api_base_url"))
         cfg.api_base_url = jobj["api_base_url"].get<std::string>();
 
-    const auto& mqtt    = jobj.at("mqtt");
-    cfg.mqtt.broker_url = mqtt.at("broker_url").get<std::string>();
-    cfg.mqtt.client_id  = mqtt.value("client_id", "idfm-connector");
-    cfg.mqtt.username   = mqtt.value("username", "");
-    cfg.mqtt.password   = mqtt.value("password", "");
-    cfg.mqtt.topic      = mqtt.value("topic", "");
-    cfg.mqtt.qos        = mqtt.value("qos", 0);
-    cfg.mqtt.retain     = mqtt.value("retain", false);
+    const auto& mqtt     = jobj.at("mqtt");
+    cfg.mqtt.broker_url  = mqtt.at("broker_url").get<std::string>();
+    cfg.mqtt.client_id   = mqtt.value("client_id", "idfm-connector");
+    cfg.mqtt.username    = mqtt.value("username", "");
+    cfg.mqtt.password    = mqtt.value("password", "");
+    cfg.mqtt.topic       = mqtt.value("topic", "");
+    cfg.mqtt.qos         = mqtt.value("qos", 0);
+    cfg.mqtt.retain      = mqtt.value("retain", false);
+    cfg.mqtt.ca_cert     = mqtt.value("ca_cert", "");
+    cfg.mqtt.client_cert = mqtt.value("client_cert", "");
+    cfg.mqtt.client_key  = mqtt.value("client_key", "");
+
+    const auto check_file = [](const std::string& path, const std::string& label) {
+        if (!path.empty() && !std::ifstream(path).good())
+            throw std::runtime_error("Cannot open " + label + ": " + path);
+    };
+    check_file(cfg.mqtt.ca_cert,     "ca_cert");
+    check_file(cfg.mqtt.client_cert, "client_cert");
+    check_file(cfg.mqtt.client_key,  "client_key");
 
     for (const auto& line : jobj.at("lines")) {
         LineConfig lc;

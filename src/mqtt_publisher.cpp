@@ -21,6 +21,18 @@ MqttPublisher::MqttPublisher(const MqttConfig& cfg)
         opts.set_password(cfg.password);
     }
 
+    mqtt::ssl_options ssl_opts;
+    if (!cfg.ca_cert.empty()) {
+        if (cfg.broker_url.substr(0, 6) != "ssl://")
+            std::cerr << "Warning: ca_cert is set but broker_url does not start with ssl://\n";
+        ssl_opts.set_trust_store(cfg.ca_cert);
+        if (!cfg.client_cert.empty() && !cfg.client_key.empty()) {
+            ssl_opts.set_key_store(cfg.client_cert);
+            ssl_opts.set_private_key(cfg.client_key);
+        }
+        opts.set_ssl(ssl_opts);
+    }
+
     try {
         client_.connect(opts)->wait();
     } catch (const mqtt::exception& e) {

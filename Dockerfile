@@ -61,5 +61,6 @@ COPY --from=builder /app/dist/bin/idfm-connector /usr/local/bin/idfm-connector
 RUN ldconfig
 
 VOLUME ["/config"]
+VOLUME ["/certs"]
 
 ENTRYPOINT ["/usr/local/bin/idfm-connector", "/config/config.json"]
